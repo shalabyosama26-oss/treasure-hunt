@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Treasure Hunt — Lost Island</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#061d2b;font-family:system-ui,Arial;color:#fff;touch-action:none}
+#game{position:fixed;inset:0}canvas{display:block}
+#hud{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
+.pill{background:#062638cc;border:1px solid #b7e5d588;border-radius:14px;padding:8px 12px;font-weight:700;text-shadow:0 1px 2px #000}
+#hint{position:fixed;top:62px;left:50%;transform:translateX(-50%);background:#062638cc;border:1px solid #b7e5d588;border-radius:12px;padding:8px 12px;font-size:13px;white-space:nowrap;pointer-events:none}
+#controls{position:fixed;inset:auto 0 18px 0;display:flex;justify-content:space-between;align-items:end;padding:0 18px;pointer-events:none}
+#stick{width:124px;height:124px;border-radius:50%;background:#d8f4e522;border:2px solid #d8f4e588;position:relative;pointer-events:auto;touch-action:none}
+#nub{position:absolute;width:48px;height:48px;left:36px;top:36px;border-radius:50%;background:#e8fff0bb;border:2px solid #fff}
+#buttons{display:flex;gap:12px;align-items:end;pointer-events:auto}
+button{border:2px solid #d8f4e5aa;background:#07334ddd;color:#fff;border-radius:50%;width:66px;height:66px;font-size:12px;font-weight:800;box-shadow:0 3px 12px #0006;touch-action:none}
+button:active{background:#168b70}
+#message{position:fixed;left:50%;bottom:158px;transform:translateX(-50%);background:#062638dd;border:1px solid #ffe29a;border-radius:12px;padding:9px 14px;display:none;text-align:center;font-weight:700}
+#start{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(#032a3ddd,#031724ee);padding:24px;text-align:center}
+#start .panel{max-width:420px;background:#07334d;border:1px solid #a7e7d4;border-radius:22px;padding:24px;box-shadow:0 12px 40px #0008}
+#start h1{margin:0 0 8px;font-size:30px;color:#ffe39a}
+#start p{line-height:1.5;color:#e1f4ec}
+#start button{border-radius:14px;width:auto;height:auto;padding:13px 24px;font-size:16px;background:#13876d}
+@media(min-width:800px){#controls{padding:0 40px 26px}#stick{width:140px;height:140px}#nub{left:44px;top:44px}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="hud"><div class="pill">🏝️ LOST ISLAND</div><div class="pill" id="score">💎 Treasures: 0 / 1</div></div>
+<div id="hint">Explore the island and find the golden chest</div>
+<div id="controls">
+  <div id="stick"><div id="nub"></div></div>
+  <div id="buttons"><button id="jump">JUMP</button><button id="action">OPEN<br>CHEST</button></div>
+</div>
+<div id="message">You found the treasure!</div>
+<div id="start"><div class="panel"><h1>TREASURE HUNT</h1><p><b>Lost Island — Prototype 01</b><br>Explore a tropical island, find the golden chest and claim the treasure.<br><br>Use the left joystick to move. Tap JUMP to hop and OPEN CHEST near the treasure.</p><button id="play">START ADVENTURE</button></div></div>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+const mount=document.getElementById('game');
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x83c9d0);scene.fog=new THREE.Fog(0x83c9d0,24,75);
+const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,150);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;mount.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xdaf7ff,0x476044,2.0));
+const sun=new THREE.DirectionalLight(0xffefc5,2.4);sun.position.set(-12,22,12);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+const mat=(c,r=.85)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+const sand=mat(0xe4c47b),grass=mat(0x398653),darkGrass=mat(0x246844),wood=mat(0x754324),leaf=mat(0x176747),gold=mat(0xffc83d,.35),stone=mat(0x8b9a8b),water=mat(0x168da5,.25);
+const sea=new THREE.Mesh(new THREE.PlaneGeometry(180,180),water);sea.rotation.x=-Math.PI/2;sea.position.y=-.65;scene.add(sea);
+const island=new THREE.Mesh(new THREE.CylinderGeometry(17,19,2.1,64),sand);island.position.y=-.2;island.receiveShadow=true;scene.add(island);
+const top=new THREE.Mesh(new THREE.CircleGeometry(17,64),grass);top.rotation.x=-Math.PI/2;top.position.y=.88;top.receiveShadow=true;scene.add(top);
+const path=new THREE.Mesh(new THREE.RingGeometry(2.2,3.5,48),sand);path.rotation.x=-Math.PI/2;path.position.set(0,.895,-5);scene.add(path);
+function tree(x,z,s=1){const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18*s,.28*s,2.1*s,8),wood);trunk.position.set(x,1.9*s,z);trunk.castShadow=true;scene.add(trunk);for(let i=0;i<3;i++){const crown=new THREE.Mesh(new THREE.SphereGeometry(1.15*s,10,8),i===1?darkGrass:leaf);crown.position.set(x+(i-1)*.42*s,2.8*s+(i===1?.45*s:0),z);crown.scale.set(1,.8,1);crown.castShadow=true;scene.add(crown)}}
+for(const p of [[-11,-8,1.1],[-13,1,.9],[-9,10,1.2],[-5,13,.9],[7,13,1.1],[12,8,1],[13,-2,1.2],[10,-11,1.1],[4,-13,.9],[-13,-2,.8],[6,5,.85],[-7,5,.8]])tree(...p);
+function rock(x,z,s){const m=new THREE.Mesh(new THREE.DodecahedronGeometry(s,0),stone);m.position.set(x,.9+s*.3,z);m.scale.y=.7;m.castShadow=true;scene.add(m)}
+rock(-5,-7,1.2);rock(7,7,1.4);rock(-10,7,.8);rock(10,-5,.9);
+// Ancient temple
+const temple=new THREE.Group();temple.position.set(0,.9,-11);scene.add(temple);
+const base=new THREE.Mesh(new THREE.BoxGeometry(7,.5,4),stone);base.position.y=.25;base.castShadow=true;temple.add(base);
+for(let x of [-2.6,-.9,.9,2.6]){const col=new THREE.Mesh(new THREE.CylinderGeometry(.32,.42,3,8),mat(0xb8b7a0));col.position.set(x,2,0);col.castShadow=true;temple.add(col)}
+const roof=new THREE.Mesh(new THREE.BoxGeometry(7.5,.6,4.5),mat(0x6e7770));roof.position.y=3.7;roof.castShadow=true;temple.add(roof);
+const stairs=new THREE.Mesh(new THREE.BoxGeometry(3,.35,2),stone);stairs.position.set(0,.45,2.6);temple.add(stairs);
+// Chest
+const chest=new THREE.Group();chest.position.set(0,1,-7.4);scene.add(chest);
+const box=new THREE.Mesh(new THREE.BoxGeometry(1.5,.85,1),wood);box.position.y=.55;box.castShadow=true;chest.add(box);
+const lid=new THREE.Mesh(new THREE.BoxGeometry(1.58,.35,1.06),gold);lid.position.set(0,1.12,0);lid.castShadow=true;chest.add(lid);
+const band=new THREE.Mesh(new THREE.BoxGeometry(.2,.9,1.08),gold);band.position.set(0,.72,0);chest.add(band);
+const lock=new THREE.Mesh(new THREE.BoxGeometry(.28,.3,.12),mat(0xfff0a1));lock.position.set(0,.78,.57);chest.add(lock);
+// Player
+const player=new THREE.Group();scene.add(player);
+const body=new THREE.Mesh(new THREE.CapsuleGeometry(.42,.8,4,8),mat(0x2878b9));body.position.y=1.05;body.castShadow=true;player.add(body);
+const head=new THREE.Mesh(new THREE.SphereGeometry(.32,16,12),mat(0xd99b6b));head.position.y=1.78;head.castShadow=true;player.add(head);
+const pack=new THREE.Mesh(new THREE.BoxGeometry(.5,.58,.25),mat(0x80512c));pack.position.set(0,1.12,-.38);player.add(pack);
+player.position.set(0,.9,5);
+let move={x:0,y:0},jumpV=0,ground=.9,found=false,started=false;
+const score=document.getElementById('score'),message=document.getElementById('message');
+function interact(){if(found)return;const d=player.position.distanceTo(chest.position);if(d<2.7){found=true;lid.rotation.x=-1.15;lid.position.y=1.3;score.textContent='💎 Treasures: 1 / 1';message.textContent='🏆 Treasure found! Adventure complete.';message.style.display='block';}else{message.textContent='Get closer to the golden chest!';message.style.display='block';setTimeout(()=>message.style.display='none',1300)}}
+document.getElementById('action').addEventListener('pointerdown',e=>{e.preventDefault();interact()});
+document.getElementById('jump').addEventListener('pointerdown',e=>{e.preventDefault();if(player.position.y<=ground+.02)jumpV=7.2});
+const stick=document.getElementById('stick'),nub=document.getElementById('nub');let active=false,pid=null;
+function stickMove(e){const r=stick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=e.clientX-cx,dy=e.clientY-cy,L=Math.hypot(dx,dy),max=42;if(L>max){dx=dx/L*max;dy=dy/L*max}move.x=dx/max;move.y=dy/max;nub.style.transform=`translate(${dx}px,${dy}px)`}
+stick.addEventListener('pointerdown',e=>{active=true;pid=e.pointerId;stick.setPointerCapture(pid);stickMove(e)});
+stick.addEventListener('pointermove',e=>{if(active&&e.pointerId===pid)stickMove(e)});
+function resetStick(){active=false;move={x:0,y:0};nub.style.transform='translate(0,0)'}
+stick.addEventListener('pointerup',resetStick);stick.addEventListener('pointercancel',resetStick);
+document.getElementById('play').onclick=()=>{document.getElementById('start').style.display='none';started=true};
+const clock=new THREE.Clock();
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);
+if(started){
+ const speed=5.1;const dir=new THREE.Vector3(move.x,0,move.y);if(dir.lengthSq()>.02){dir.normalize();player.position.x+=dir.x*speed*dt;player.position.z+=dir.z*speed*dt;player.rotation.y=Math.atan2(dir.x,dir.z)}
+ player.position.x=THREE.MathUtils.clamp(player.position.x,-15,15);player.position.z=THREE.MathUtils.clamp(player.position.z,-15,15);
+ jumpV-=18*dt;player.position.y+=jumpV*dt;if(player.position.y<ground){player.position.y=ground;jumpV=0}
+ const desired=new THREE.Vector3(player.position.x,player.position.y+5.3,player.position.z+8.5);camera.position.lerp(desired,1-Math.pow(.001,dt));camera.lookAt(player.position.x,player.position.y+1,player.position.z-1.5);
+}
+renderer.render(scene,camera)}
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body></html>
